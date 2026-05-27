@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rosatos Financeiro — Sistema de Gestão</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #06090f;
+  --surface: #0d1525;
+  --surface2: #131e30;
+  --border: rgba(255,255,255,0.07);
+  --accent: #00c6ff;
+  --accent2: #7c3aed;
+  --green: #10d48e;
+  --red: #f43f5e;
+  --yellow: #f59e0b;
+  --text: #e8edf5;
+  --text2: #8492a6;
+  --text3: #4e5d73;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Inter', sans-serif;
+  --display: 'Space Grotesk', sans-serif;
+  --radius: 12px;
+  --radius-lg: 20px;
+}
+
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+/* SLIDES */
+#slides { width: 100%; height: 100vh; position: relative; }
+.slide {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transform: translateY(30px);
+  transition: opacity 0.55s cubic-bezier(.4,0,.2,1), transform 0.55s cubic-bezier(.4,0,.2,1);
+  overflow: auto;
+  padding: 40px 0;
+}
+.slide.active { opacity: 1; pointer-events: all; transform: translateY(0); }
+.slide.exit { opacity: 0; transform: translateY(-30px); }
+.slide-inner { width: 100%; max-width: 1100px; padding: 0 40px; }
+
+/* NAV */
+#nav-dots {
+  position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; z-index: 100;
+}
+.dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--text3);
+  cursor: pointer; transition: all 0.3s;
+}
+.dot.active { background: var(--accent); width: 24px; border-radius: 3px; }
+
+#nav-arrows {
+  position: fixed; bottom: 32px; right: 40px;
+  display: flex; gap: 10px; z-index: 100;
+}
+.arrow-btn {
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text2); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s; font-size: 16px;
+}
+.arrow-btn:hover { background: var(--surface2); color: var(--accent); border-color: var(--accent); }
+
+/* BACKGROUND GRID */
+.bg-grid {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(rgba(0,198,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,198,255,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.bg-glow {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0,198,255,0.06) 0%, transparent 70%);
+}
+
+/* TYPOGRAPHY */
+.label { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+.heading { font-family: var(--display); font-size: clamp(32px, 5vw, 56px); font-weight: 700; line-height: 1.1; color: var(--text); }
+.heading span { color: var(--accent); }
+.subheading { font-size: 16px; color: var(--text2); line-height: 1.7; margin-top: 16px; max-width: 580px; }
+
+/* CARDS */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 28px;
+  transition: all 0.3s;
+}
+.card:hover { border-color: rgba(0,198,255,0.25); background: var(--surface2); transform: translateY(-2px); }
+
+/* BADGE */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(0,198,255,0.08); border: 1px solid rgba(0,198,255,0.2);
+  color: var(--accent); padding: 6px 14px; border-radius: 20px;
+  font-size: 12px; font-weight: 500; font-family: var(--mono);
+}
+
+/* BUTTON */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--accent); color: #000; padding: 14px 28px;
+  border-radius: 8px; font-weight: 600; font-size: 15px; cursor: pointer;
+  border: none; transition: all 0.2s; text-decoration: none;
+}
+.btn:hover { background: #33d4ff; transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,198,255,0.3); }
+.btn-ghost {
+  background: transparent; color: var(--text2); border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--surface); color: var(--text); border-color: var(--text3); box-shadow: none; }
+
+/* GRID UTILS */
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+@media (max-width: 768px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+/* STAT */
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; text-align: center; }
+.stat-num { font-family: var(--display); font-size: 48px; font-weight: 700; color: var(--accent); line-height: 1; }
+.stat-label { font-size: 13px; color: var(--text2); margin-top: 8px; }
+.stat-sub { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: var(--mono); }
+
+/* MODULE CARD */
+.module-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 32px 28px; cursor: pointer;
+  transition: all 0.3s; position: relative; overflow: hidden;
+}
+.module-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: var(--card-glow, transparent); opacity: 0;
+  transition: opacity 0.3s;
+}
+.module-card:hover::before { opacity: 1; }
+.module-card:hover { transform: translateY(-4px); border-color: var(--card-color, var(--accent)); }
+.module-icon { font-size: 32px; margin-bottom: 16px; }
+.module-title { font-family: var(--display); font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+.module-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+.module-tag { display: inline-block; font-family: var(--mono); font-size: 10px; color: var(--card-color, var(--accent)); background: rgba(0,0,0,0.3); border: 1px solid currentColor; padding: 3px 8px; border-radius: 4px; margin-top: 14px; opacity: 0.8; }
+
+/* DASHBOARD MOCK */
+.dashboard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.dash-header { background: var(--surface2); padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.dash-title { font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); }
+.dash-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+.kpi { padding: 20px 24px; border-right: 1px solid var(--border); }
+.kpi:last-child { border-right: none; }
+.kpi-label { font-size: 11px; color: var(--text2); font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+.kpi-value { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--text); margin-top: 4px; }
+.kpi-change { font-size: 11px; margin-top: 2px; }
+.kpi-change.up { color: var(--green); }
+.kpi-change.down { color: var(--red); }
+.dash-charts { display: grid; grid-template-columns: 2fr 1fr; gap: 0; }
+.chart-panel { padding: 20px 24px; }
+.chart-panel + .chart-panel { border-left: 1px solid var(--border); }
+.chart-label { font-size: 12px; color: var(--text2); margin-bottom: 14px; font-weight: 500; }
+.chart-wrap { position: relative; height: 160px; }
+
+/* TECH STACK */
+.tech-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 500;
+  transition: all 0.2s;
+}
+.tech-badge:hover { border-color: var(--accent); color: var(--accent); }
+.tech-dot { width: 8px; height: 8px; border-radius: 50%; }
+.tech-stack-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* TIMELINE */
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(to bottom, var(--accent), transparent); }
+.timeline-item { position: relative; padding: 16px 0 16px 28px; }
+.timeline-item::before { content: ''; position: absolute; left: -31px; top: 22px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); box-shadow: 0 0 12px rgba(0,198,255,0.5); }
+.timeline-item.done::before { background: var(--green); box-shadow: 0 0 12px rgba(16,212,142,0.5); }
+.timeline-item.future::before { background: var(--text3); box-shadow: none; }
+.timeline-phase { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+.timeline-text { font-size: 14px; color: var(--text); margin-top: 2px; }
+
+/* HERO SPECIFIC */
+.hero-logo { width: 64px; height: 64px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 32px; box-shadow: 0 0 40px rgba(0,198,255,0.3); }
+.hero-headline { font-family: var(--display); font-size: clamp(40px, 6vw, 72px); font-weight: 700; line-height: 1.05; letter-spacing: -1px; }
+.hero-headline .line2 { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.hero-sub { font-size: 18px; color: var(--text2); line-height: 1.7; margin: 20px 0 36px; max-width: 560px; }
+.hero-stats { display: flex; gap: 40px; margin-top: 48px; padding-top: 40px; border-top: 1px solid var(--border); }
+.hero-stat-n { font-family: var(--display); font-size: 32px; font-weight: 700; color: var(--text); }
+.hero-stat-l { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+/* SLIDE 5 ARCH */
+.arch-layer { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px; }
+.arch-layer-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; min-width: 80px; }
+.arch-layer-content { display: flex; flex-wrap: wrap; gap: 8px; }
+.arch-pill { background: rgba(0,198,255,0.08); border: 1px solid rgba(0,198,255,0.15); color: var(--text); padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+.arch-pill.purple { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.25); }
+.arch-pill.green { background: rgba(16,212,142,0.08); border-color: rgba(16,212,142,0.2); }
+
+/* COUNTER */
+.counter { display: inline-block; }
+
+/* PROGRESS BAR */
+.progress-wrap { margin-top: 8px; }
+.progress-bar { height: 3px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width 1s ease; }
+
+/* SCROLL indicator */
+.slide-progress { position: fixed; top: 0; left: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); z-index: 200; transition: width 0.4s ease; }
+
+/* AI section */
+.ai-feature { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.ai-feature:last-child { border-bottom: none; }
+.ai-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.ai-feature-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.ai-feature-desc { font-size: 12px; color: var(--text2); margin-top: 4px; line-height: 1.5; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--text3); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="slide-progress" id="progress-bar"></div>
+
+<!-- NAV DOTS -->
+<div id="nav-dots"></div>
+<div id="nav-arrows">
+  <button class="arrow-btn" id="btn-prev">←</button>
+  <button class="arrow-btn" id="btn-next">→</button>
+</div>
+
+<div id="slides">
+
+  <!-- SLIDE 1: HERO -->
+  <div class="slide active" data-slide="0">
+    <div class="slide-inner">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center;">
+        <div>
+          <div class="hero-logo">RF</div>
+          <div class="badge" style="margin-bottom:20px;">● Sistema em desenvolvimento</div>
+          <div class="hero-headline">
+            Rosatos<br>
+            <span class="line2">Financeiro</span>
+          </div>
+          <p class="hero-sub">A plataforma que transforma a gestão de 22 empresas em um único painel — com automação, inteligência artificial e controle total.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <button class="btn" onclick="goTo(1)">Ver o sistema →</button>
+            <button class="btn btn-ghost" onclick="goTo(4)">Dashboard demo</button>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="hero-stat-n counter" data-target="22">0</div>
+              <div class="hero-stat-l">empresas gerenciadas</div>
+            </div>
+            <div>
+              <div class="hero-stat-n">4</div>
+              <div class="hero-stat-l">módulos principais</div>
+            </div>
+            <div>
+              <div class="hero-stat-n">1</div>
+              <div class="hero-stat-l">gestor, sem limite</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;">
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:16px;">// sistema.rosatosfinanceiro.com.br</div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(0,198,255,0.05);border:1px solid rgba(0,198,255,0.1);border-radius:8px;">
+                <span style="font-size:20px;">🏢</span>
+                <div><div style="font-size:13px;font-weight:600;">Multi-empresa</div><div style="font-size:11px;color:var(--text2);">22 empresas em um único sistema</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(124,58,237,0.05);border:1px solid rgba(124,58,237,0.1);border-radius:8px;">
+                <span style="font-size:20px;">🤖</span>
+                <div><div style="font-size:13px;font-weight:600;">IA Financeira</div><div style="font-size:11px;color:var(--text2);">Categorização automática via Claude AI</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(16,212,142,0.05);border:1px solid rgba(16,212,142,0.1);border-radius:8px;">
+                <span style="font-size:20px;">🏦</span>
+                <div><div style="font-size:13px;font-weight:600;">Open Finance</div><div style="font-size:11px;color:var(--text2);">Integração bancária via Pluggy</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.1);border-radius:8px;">
+                <span style="font-size:20px;">📤</span>
+                <div><div style="font-size:13px;font-weight:600;">Portal do Fornecedor</div><div style="font-size:11px;color:var(--text2);">Acesso externo com link único</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: PROBLEMA -->
+  <div class="slide" data-slide="1">
+    <div class="slide-inner">
+      <div class="label">O ponto de partida</div>
+      <h2 class="heading">O problema que <span>criamos para resolver</span></h2>
+      <p class="subheading">Gestão financeira de alto nível para múltiplas empresas sendo feita manualmente — planilhas, e-mails, OFX copiado a mão.</p>
+
+      <div class="grid-3" style="margin-top:40px;">
+        <div class="stat-card">
+          <div class="stat-num counter" data-target="22">0</div>
+          <div class="stat-label">empresas clientes</div>
+          <div class="stat-sub">gerenciadas por 1 pessoa</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" style="font-size:40px;">∞</div>
+          <div class="stat-label">processos manuais</div>
+          <div class="stat-sub">OFX, NF, conciliação, relatórios</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" style="color:var(--red);">0</div>
+          <div class="stat-label">sistema dedicado</div>
+          <div class="stat-sub">antes deste projeto</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:28px;">
+        <div class="card">
+          <div style="font-size:22px;margin-bottom:12px;">⚡</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:8px;">Gargalo operacional</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.7;">Com 22 clientes e 1 gestor, cada processo manual é um gargalo. Conciliação bancária, pagamentos a fornecedores e emissão de relatórios consomem horas que deveriam ser usadas em decisão.</p>
+        </div>
+        <div class="card">
+          <div style="font-size:22px;margin-bottom:12px;">🔒</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:8px;">Dependência de ferramentas genéricas</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.7;">ERPs genéricos não foram feitos para CFO outsourced. São caros, complexos demais e não suportam bem multi-empresa com gestão centralizada em um único painel.</p>
+        </div>
+        <div class="card">
+          <div style="font-size:22px;margin-bottom:12px;">📊</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:8px;">Visibilidade fragmentada</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.7;">Dados de 22 empresas espalhados em arquivos, planilhas e portais bancários diferentes. Sem visão consolidada em tempo real.</p>
+        </div>
+        <div class="card">
+          <div style="font-size:22px;margin-bottom:12px;">🚀</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:8px;">Potencial de escala bloqueado</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.7;">A operação não cresce porque a tecnologia não acompanha. Cada novo cliente aumenta a carga manual — não a receita líquida.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: SOLUÇÃO / 4 MÓDULOS -->
+  <div class="slide" data-slide="2">
+    <div class="slide-inner">
+      <div class="label">A solução</div>
+      <h2 class="heading">Um sistema. <span>Quatro pilares.</span></h2>
+      <p class="subheading">Cada módulo resolve um problema real do dia a dia. Juntos, formam o sistema operacional financeiro da Rosatos.</p>
+
+      <div class="grid-2" style="margin-top:40px;">
+        <div class="module-card" style="--card-color:#00c6ff;--card-glow:linear-gradient(135deg,rgba(0,198,255,0.04),transparent);" onclick="goTo(3)">
+          <div class="module-icon">📤</div>
+          <div class="module-title">Portal do Fornecedor</div>
+          <p class="module-desc">Fornecedores acessam via link único. Enviam notas fiscais, consultam status de pagamentos — sem email, sem WhatsApp, sem ligação.</p>
+          <div class="module-tag">MÓDULO 01</div>
+        </div>
+        <div class="module-card" style="--card-color:#7c3aed;--card-glow:linear-gradient(135deg,rgba(124,58,237,0.04),transparent);" onclick="goTo(3)">
+          <div class="module-icon">💳</div>
+          <div class="module-title">Gestão de Pagamentos</div>
+          <p class="module-desc">Notas fiscais, aprovação por perfil, agendamento e conciliação. IA categoriza automaticamente cada lançamento.</p>
+          <div class="module-tag" style="color:#7c3aed;">MÓDULO 02</div>
+        </div>
+        <div class="module-card" style="--card-color:#10d48e;--card-glow:linear-gradient(135deg,rgba(16,212,142,0.04),transparent);" onclick="goTo(3)">
+          <div class="module-icon">🏦</div>
+          <div class="module-title">Integração Bancária</div>
+          <p class="module-desc">Importação automática via Open Finance (Pluggy) e OFX manual. Conciliação inteligente com matching por valor + data.</p>
+          <div class="module-tag" style="color:#10d48e;">MÓDULO 03</div>
+        </div>
+        <div class="module-card" style="--card-color:#f59e0b;--card-glow:linear-gradient(135deg,rgba(245,158,11,0.04),transparent);" onclick="goTo(3)">
+          <div class="module-icon">🤖</div>
+          <div class="module-title">IA Financeira</div>
+          <p class="module-desc">Claude AI categoriza despesas, sugere contas para pagamento e responde perguntas sobre o fluxo de caixa em linguagem natural.</p>
+          <div class="module-tag" style="color:#f59e0b;">MÓDULO 04</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: DETALHE MÓDULOS -->
+  <div class="slide" data-slide="3">
+    <div class="slide-inner">
+      <div class="label">Detalhamento</div>
+      <h2 class="heading">Como cada módulo <span>opera na prática</span></h2>
+
+      <div style="margin-top:36px;display:grid;grid-template-columns:1fr 1fr;gap:32px;">
+        <div>
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="ai-feature">
+              <div class="ai-icon" style="background:rgba(0,198,255,0.1);">📤</div>
+              <div>
+                <div class="ai-feature-title">Portal do Fornecedor</div>
+                <div class="ai-feature-desc">Cada fornecedor recebe um link único e permanente. Acessa sem login, vê apenas suas notas e pagamentos. Upload de XML/PDF direto no portal. Status em tempo real sem contato manual.</div>
+              </div>
+            </div>
+            <div class="ai-feature">
+              <div class="ai-icon" style="background:rgba(124,58,237,0.1);">💳</div>
+              <div>
+                <div class="ai-feature-title">Gestão de Pagamentos</div>
+                <div class="ai-feature-desc">Fluxo completo: NF entra → IA categoriza → gestor aprova → financeiro executa. Aprovação por perfil (admin, gestor, financeiro). Agendamento e recorrência. Vinculação automática ao lançamento bancário após conciliação.</div>
+              </div>
+            </div>
+            <div class="ai-feature">
+              <div class="ai-icon" style="background:rgba(16,212,142,0.1);">🏦</div>
+              <div>
+                <div class="ai-feature-title">Integração Bancária</div>
+                <div class="ai-feature-desc">Pluggy conecta via Open Finance para bancos suportados. OFX funciona como fallback universal. Deduplicação automática via fit_id. Conciliação por matching de valor + data (±3 dias).</div>
+              </div>
+            </div>
+            <div class="ai-feature">
+              <div class="ai-icon" style="background:rgba(245,158,11,0.1);">🤖</div>
+              <div>
+                <div class="ai-feature-title">IA Financeira (Claude API)</div>
+                <div class="ai-feature-desc">Haiku para categorização em massa (custo baixo). Sonnet para agente analítico conversacional. Cada categoria salva para rastreabilidade. Fallback assíncrono via fila Redis se timeout.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;height:100%;">
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:20px;text-transform:uppercase;letter-spacing:1px;">Fluxo típico de uma NF</div>
+            <div style="display:flex;flex-direction:column;gap:0;">
+              <div style="display:flex;gap:16px;padding-bottom:20px;position:relative;">
+                <div style="position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--border);"></div>
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(0,198,255,0.15);border:1px solid rgba(0,198,255,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">1</div>
+                <div style="padding-top:6px;"><div style="font-size:13px;font-weight:600;">Fornecedor envia NF</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">Upload XML/PDF via portal com token único</div></div>
+              </div>
+              <div style="display:flex;gap:16px;padding-bottom:20px;position:relative;">
+                <div style="position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--border);"></div>
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">2</div>
+                <div style="padding-top:6px;"><div style="font-size:13px;font-weight:600;">IA categoriza automaticamente</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">Claude Haiku analisa natureza da despesa</div></div>
+              </div>
+              <div style="display:flex;gap:16px;padding-bottom:20px;position:relative;">
+                <div style="position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--border);"></div>
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">3</div>
+                <div style="padding-top:6px;"><div style="font-size:13px;font-weight:600;">Gestor aprova</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">Notificação interna → aprovação por perfil</div></div>
+              </div>
+              <div style="display:flex;gap:16px;padding-bottom:20px;position:relative;">
+                <div style="position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--border);"></div>
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(16,212,142,0.15);border:1px solid rgba(16,212,142,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">4</div>
+                <div style="padding-top:6px;"><div style="font-size:13px;font-weight:600;">Pagamento executado</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">Registrado, agendado ou marcado como pago</div></div>
+              </div>
+              <div style="display:flex;gap:16px;">
+                <div style="width:32px;height:32px;border-radius:50%;background:rgba(0,198,255,0.15);border:1px solid rgba(0,198,255,0.3);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">5</div>
+                <div style="padding-top:6px;"><div style="font-size:13px;font-weight:600;">Conciliação automática</div><div style="font-size:12px;color:var(--text2);margin-top:2px;">Match com lançamento bancário via Pluggy/OFX</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: DASHBOARD DEMO -->
+  <div class="slide" data-slide="4">
+    <div class="slide-inner">
+      <div class="label">Demonstração</div>
+      <h2 class="heading">Dashboard <span>financeiro</span></h2>
+      <p class="subheading" style="margin-bottom:24px;">Visão consolidada de uma empresa — tudo em tempo real.</p>
+
+      <div class="dashboard">
+        <div class="dash-header">
+          <div style="display:flex;align-items:center;gap:16px;">
+            <div style="width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);"></div>
+            <div class="dash-title">Nosso Camarote — Painel Financeiro</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text3);">Maio 2026</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--accent);background:rgba(0,198,255,0.08);padding:2px 8px;border-radius:4px;">AO VIVO</div>
+          </div>
+        </div>
+        <div class="dash-kpis">
+          <div class="kpi">
+            <div class="kpi-label">Saldo Consolidado</div>
+            <div class="kpi-value">R$ 284.720</div>
+            <div class="kpi-change up">↑ 12% vs mês anterior</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">A Pagar (30 dias)</div>
+            <div class="kpi-value">R$ 47.380</div>
+            <div class="kpi-change down">8 pagamentos pendentes</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">NFs em Análise</div>
+            <div class="kpi-value">3</div>
+            <div class="kpi-change" style="color:var(--yellow);">aguardando aprovação</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Fornecedores Ativos</div>
+            <div class="kpi-value">41</div>
+            <div class="kpi-change up">↑ 3 novos este mês</div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);" class="dash-charts">
+          <div class="chart-panel">
+            <div class="chart-label">Fluxo de Caixa — últimos 6 meses</div>
+            <div class="chart-wrap"><canvas id="chartLine"></canvas></div>
+          </div>
+          <div class="chart-panel">
+            <div class="chart-label">Despesas por Categoria</div>
+            <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding:16px 24px;">
+          <div style="font-size:12px;color:var(--text2);margin-bottom:12px;font-weight:500;">Últimos lançamentos</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface2);border-radius:6px;">
+              <div style="display:flex;gap:12px;align-items:center;"><div style="width:8px;height:8px;border-radius:50%;background:var(--red);"></div><div style="font-size:13px;">Fornecedora ABC — NF 3821</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono);">Serviços</div></div>
+              <div style="font-size:13px;color:var(--red);">— R$ 8.400</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface2);border-radius:6px;">
+              <div style="display:flex;gap:12px;align-items:center;"><div style="width:8px;height:8px;border-radius:50%;background:var(--green);"></div><div style="font-size:13px;">Receita Carnaval 2026</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono);">Receita</div></div>
+              <div style="font-size:13px;color:var(--green);">+ R$ 124.000</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface2);border-radius:6px;">
+              <div style="display:flex;gap:12px;align-items:center;"><div style="width:8px;height:8px;border-radius:50%;background:var(--red);"></div><div style="font-size:13px;">Locação de espaço — Morro Queto</div><div style="font-size:11px;color:var(--text3);font-family:var(--mono);">Estrutura</div></div>
+              <div style="font-size:13px;color:var(--red);">— R$ 32.000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: ARQUITETURA -->
+  <div class="slide" data-slide="5">
+    <div class="slide-inner">
+      <div class="label">Tecnologia</div>
+      <h2 class="heading">Arquitetura <span>enterprise</span></h2>
+      <p class="subheading" style="margin-bottom:32px;">Stack escolhida para performance, segurança e escala — pronto para crescer com o negócio.</p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;">
+        <div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">Frontend</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill">Jinja2</div>
+              <div class="arch-pill">HTMX</div>
+              <div class="arch-pill">TailwindCSS</div>
+            </div>
+          </div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">API</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill">FastAPI</div>
+              <div class="arch-pill">Pydantic v2</div>
+              <div class="arch-pill">JWT + Refresh</div>
+            </div>
+          </div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">Banco</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill">PostgreSQL 16</div>
+              <div class="arch-pill green">SQLAlchemy 2.0</div>
+              <div class="arch-pill green">Alembic</div>
+            </div>
+          </div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">Cache / Filas</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill">Redis 7</div>
+              <div class="arch-pill">Filas async</div>
+            </div>
+          </div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">IA</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill purple">Claude Haiku</div>
+              <div class="arch-pill purple">Claude Sonnet</div>
+              <div class="arch-pill purple">Anthropic SDK</div>
+            </div>
+          </div>
+          <div class="arch-layer">
+            <div class="arch-layer-label">Infra</div>
+            <div class="arch-layer-content">
+              <div class="arch-pill">Docker</div>
+              <div class="arch-pill">Nginx</div>
+              <div class="arch-pill">GitHub Actions</div>
+              <div class="arch-pill">Let's Encrypt</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;height:100%;">
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:20px;text-transform:uppercase;letter-spacing:1px;">Por que esta stack?</div>
+            <div style="display:flex;flex-direction:column;gap:16px;">
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px;">FastAPI — performance assíncrona</div>
+                <div style="font-size:12px;color:var(--text2);line-height:1.6;">Ideal para chamadas paralelas à Claude API e Pluggy. Documentação OpenAPI automática. Validação nativa.</div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--green);margin-bottom:4px;">PostgreSQL — dados financeiros críticos</div>
+                <div style="font-size:12px;color:var(--text2);line-height:1.6;">ACID completo. JSONB para metadados de IA. UUID nativo. Padrão de mercado para sistemas financeiros.</div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:#7c3aed;margin-bottom:4px;">Multi-empresa com schema único</div>
+                <div style="font-size:12px;color:var(--text2);line-height:1.6;">empresa_id em todas as tabelas + middleware de tenant. Simples, seguro e fácil de adicionar novos clientes.</div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--yellow);margin-bottom:4px;">OFX + Pluggy simultaneamente</div>
+                <div style="font-size:12px;color:var(--text2);line-height:1.6;">Pluggy para automação via Open Finance. OFX como fallback universal para qualquer banco.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: ROADMAP -->
+  <div class="slide" data-slide="6">
+    <div class="slide-inner">
+      <div class="label">Desenvolvimento</div>
+      <h2 class="heading">Roadmap <span>de entrega</span></h2>
+      <p class="subheading" style="margin-bottom:36px;">10 fases em ordem lógica de dependência — base sólida antes de features avançadas.</p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;">
+        <div class="timeline">
+          <div class="timeline-item done">
+            <div class="timeline-phase">FASE 01</div>
+            <div class="timeline-text">Infraestrutura base — Docker, PostgreSQL, Redis</div>
+          </div>
+          <div class="timeline-item done">
+            <div class="timeline-phase">FASE 02</div>
+            <div class="timeline-text">Core — autenticação JWT, middleware de tenant</div>
+          </div>
+          <div class="timeline-item done">
+            <div class="timeline-phase">FASE 03</div>
+            <div class="timeline-text">Modelos e migrations — todas as tabelas via Alembic</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-phase">FASE 04</div>
+            <div class="timeline-text">CRUD básico — Empresas, Usuários, Fornecedores</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-phase">FASE 05</div>
+            <div class="timeline-text">Gestão de Pagamentos — NFs, aprovação por perfil</div>
+          </div>
+        </div>
+        <div class="timeline">
+          <div class="timeline-item future">
+            <div class="timeline-phase">FASE 06</div>
+            <div class="timeline-text">Integração Bancária — OFX parser, conciliação</div>
+          </div>
+          <div class="timeline-item future">
+            <div class="timeline-phase">FASE 07</div>
+            <div class="timeline-text">Pluggy — Open Finance, webhooks em tempo real</div>
+          </div>
+          <div class="timeline-item future">
+            <div class="timeline-phase">FASE 08</div>
+            <div class="timeline-text">IA — categorização automática, agente analítico</div>
+          </div>
+          <div class="timeline-item future">
+            <div class="timeline-phase">FASE 09</div>
+            <div class="timeline-text">Relatórios — Fluxo de Caixa, DRE, Contas a Pagar</div>
+          </div>
+          <div class="timeline-item future">
+            <div class="timeline-phase">FASE 10</div>
+            <div class="timeline-text">Portais — Portal Fornecedor + Portal Status</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:36px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-size:13px;font-weight:600;">Progresso atual</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:2px;">Arquitetura definida · Stack escolhida · Fases 1–3 documentadas</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-family:var(--display);font-size:24px;font-weight:700;color:var(--accent);">30%</div>
+          <div style="font-size:11px;color:var(--text2);">base completa</div>
+        </div>
+      </div>
+      <div class="progress-wrap" style="margin-top:8px;">
+        <div class="progress-bar"><div class="progress-fill" style="width:30%;" id="roadmap-progress"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 8: CTA -->
+  <div class="slide" data-slide="7">
+    <div class="slide-inner" style="text-align:center;display:flex;flex-direction:column;align-items:center;">
+      <div class="hero-logo" style="margin:0 auto 32px;">RF</div>
+      <div class="badge" style="margin-bottom:24px;">● Rosatos Financeiro</div>
+      <h2 style="font-family:var(--display);font-size:clamp(36px,5vw,60px);font-weight:700;line-height:1.1;max-width:700px;">
+        Tecnologia que transforma<br>
+        <span style="background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">finanças em decisão</span>
+      </h2>
+      <p style="font-size:17px;color:var(--text2);line-height:1.7;margin:24px 0 40px;max-width:520px;">Sistema em desenvolvimento ativo. Arquitetura sólida, stack enterprise, time de agentes dedicado. A Rosatos está construindo sua próxima fase de crescimento.</p>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;">
+        <button class="btn" onclick="goTo(0)">← Voltar ao início</button>
+        <button class="btn btn-ghost" onclick="goTo(4)">Ver dashboard demo</button>
+      </div>
+      <div style="margin-top:60px;display:flex;gap:40px;justify-content:center;padding-top:40px;border-top:1px solid var(--border);">
+        <div style="text-align:center;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:6px;">STACK</div>
+          <div style="font-size:13px;color:var(--text2);">FastAPI · PostgreSQL · Claude AI</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:6px;">MÓDULOS</div>
+          <div style="font-size:13px;color:var(--text2);">4 pilares · 10 fases</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-bottom:6px;">ESCALA</div>
+          <div style="font-size:13px;color:var(--text2);">22 empresas · multi-tenant</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /slides -->
+
+<script>
+const TOTAL = 8;
+let current = 0;
+let animating = false;
+
+// NAV DOTS
+const dotsEl = document.getElementById('nav-dots');
+for (let i = 0; i < TOTAL; i++) {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  d.onclick = () => goTo(i);
+  dotsEl.appendChild(d);
+}
+
+function updateDots() {
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+  const pct = ((current + 1) / TOTAL * 100).toFixed(1);
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function goTo(n) {
+  if (animating || n === current || n < 0 || n >= TOTAL) return;
+  animating = true;
+  const slides = document.querySelectorAll('.slide');
+  slides[current].classList.remove('active');
+  slides[current].classList.add('exit');
+  setTimeout(() => { slides[current].classList.remove('exit'); }, 550);
+  current = n;
+  slides[current].classList.add('active');
+  updateDots();
+  if (current === 4) setTimeout(initCharts, 100);
+  if (current === 0 || current === 1) animateCounters();
+  setTimeout(() => { animating = false; }, 600);
+}
+
+document.getElementById('btn-next').onclick = () => goTo(current + 1);
+document.getElementById('btn-prev').onclick = () => goTo(current - 1);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo(current + 1);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') goTo(current - 1);
+});
+
+// Touch swipe
+let touchX = 0;
+document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; });
+document.addEventListener('touchend', e => {
+  const dx = touchX - e.changedTouches[0].clientX;
+  if (Math.abs(dx) > 50) goTo(current + (dx > 0 ? 1 : -1));
+});
+
+// COUNTERS
+function animateCounters() {
+  document.querySelectorAll('.slide.active .counter[data-target]').forEach(el => {
+    const target = parseInt(el.dataset.target);
+    let start = 0;
+    const step = target / 40;
+    const timer = setInterval(() => {
+      start = Math.min(start + step, target);
+      el.textContent = Math.floor(start);
+      if (start >= target) clearInterval(timer);
+    }, 30);
+  });
+}
+
+// CHARTS
+let chartsInitialized = false;
+function initCharts() {
+  if (chartsInitialized) return;
+  chartsInitialized = true;
+
+  const months = ['Dez', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai'];
+
+  // Line chart
+  new Chart(document.getElementById('chartLine'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [
+        {
+          label: 'Receitas',
+          data: [180000, 95000, 320000, 140000, 210000, 284720],
+          borderColor: '#10d48e',
+          backgroundColor: 'rgba(16,212,142,0.08)',
+          fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#10d48e',
+        },
+        {
+          label: 'Despesas',
+          data: [120000, 88000, 190000, 105000, 160000, 170000],
+          borderColor: '#f43f5e',
+          backgroundColor: 'rgba(244,63,94,0.05)',
+          fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#f43f5e',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4e5d73', font: { size: 10 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#4e5d73', font: { size: 10 }, callback: v => 'R$' + (v/1000).toFixed(0) + 'k' } }
+      }
+    }
+  });
+
+  // Donut chart
+  new Chart(document.getElementById('chartDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Estrutura', 'Serviços', 'Pessoal', 'Marketing', 'Outros'],
+      datasets: [{
+        data: [35, 25, 20, 12, 8],
+        backgroundColor: ['#00c6ff', '#7c3aed', '#10d48e', '#f59e0b', '#4e5d73'],
+        borderWidth: 0, hoverOffset: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { color: '#8492a6', font: { size: 10 }, boxWidth: 10, padding: 8 }
+        }
+      }
+    }
+  });
+}
+
+// Init
+updateDots();
+animateCounters();
+</script>
+</body>
+</html>
